@@ -1,0 +1,40 @@
+{
+  "name": "stub-inspector-dev",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:22-bookworm",
+  "remoteUser": "node",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1.1.3": {},
+    "ghcr.io/devcontainers/features/aws-cli:1.2.0": {},
+    "ghcr.io/devcontainers/features/terraform:1.5.1": {
+      "version": "latest",
+      "tflint": "none",
+      "terragrunt": "none"
+    }
+  },
+  "postCreateCommand": "sh .devcontainer/bootstrap.sh",
+  // Declared rather than left to VS Code's auto-detection, which only exists while a VS Code window
+  // is attached — the devcontainer CLI, plain Docker and any other editor got nothing. Paired with
+  // `ng serve --host ::` in the `start` script, without which nothing would be listening on an
+  // address a publish can reach: the dev server binds loopback only by default.
+  "forwardPorts": [4200],
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "bash"
+      },
+      "extensions": [
+        "bradlc.vscode-tailwindcss",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "Anthropic.claude-code"
+      ]
+    }
+  },
+  // Credentials are bind-mounted rather than copied in, so nothing secret is written into the image
+  // or into the workspace where a `git add -A` could catch it. Same arrangement the `.claude` mount
+  // already uses.
+  "mounts": [
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.claude,target=/home/node/.claude,type=bind",
+    "source=${localEnv:HOME}${localEnv:USERPROFILE}/.aws,target=/home/node/.aws,type=bind"
+  ]
+}
