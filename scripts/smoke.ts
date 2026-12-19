@@ -20,6 +20,8 @@ const ORIGIN_SECRET_HEADER = 'x-origin-verify';
 const HEALTH_PATH = '/api/health';
 const CACHE_CONTROL_HEADER = 'cache-control';
 const WRONG_KEY = `nobody.${'A'.repeat(43)}`;
+const GATE_PATH = '/gate/';
+const SITE_SCRIPT_PATTERN = /<script[^>]* src="([^"]+)"/;
 const SITE_MARKER = '<div id="root">';
 const GATE_MARKER = 'id="gate-form"';
 const ODD_API_PATHS = [
@@ -50,7 +52,10 @@ const checkRefused = async (
   const response = await request(path, headers);
   return {
     description: `${path} without a valid key returns ${expectedStatus} (got ${response.status})`,
-    passed: response.status === expectedStatus && hasSecurityHeaders(response),
+    passed:
+      response.status === expectedStatus &&
+      hasSecurityHeaders(response) &&
+      (expectedStatus !== 302 || (response.headers.get('location') ?? '').endsWith(GATE_PATH)),
   };
 };
 
@@ -63,7 +68,21 @@ const checkPage = async (
   const isExpectedPage = response.status === 200 && (await response.text()).includes(marker);
   return {
     description: `${path} loads with security headers and noindex (got ${response.status})`,
-    passed: isExpectedPage && hasSecurityHeaders(response),
+    passed:
+      isExpectedPage &&
+      hasSecurityHeaders(response) &&
+      response.headers.get(CACHE_CONTROL_HEADER) === securityHeaders(ACCESS_MODE.PRIVATE)[CACHE_CONTROL_HEADER]?.value,
+  };
+};
+
+/** The page's HTML loads even when its script is missing, and testers would then see a blank page. */
+const checkSiteScript = async (headers: Readonly<Record<string, string>>): Promise<SmokeCheck> => {
+  const siteHtml = await (await request('/', headers)).text();
+  const scriptPath = SITE_SCRIPT_PATTERN.exec(siteHtml)?.[1] ?? '/missing-script';
+  const response = await request(scriptPath, headers);
+  return {
+    description: `The page's script loads (${scriptPath}, got ${response.status})`,
+    passed: response.status === 200 && (response.headers.get('content-type') ?? '').includes('javascript'),
   };
 };
 
@@ -120,6 +139,7 @@ const checks: readonly SmokeCheck[] = [
     passed: sessionResponse.status === 204 && COOKIE_ATTRIBUTES.every((attribute) => sessionCookie.includes(attribute)),
   },
   await checkPage('/', SITE_MARKER, { cookie: keyCookie }),
+  await checkSiteScript({ cookie: keyCookie }),
   await checkPage(HEALTH_PATH, '{"status":"ok"}', { cookie: keyCookie }),
   ...(await Promise.all(
     ODD_API_PATHS.flatMap((path) => [

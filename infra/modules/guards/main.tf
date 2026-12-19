@@ -10,18 +10,15 @@ variable "alert_email" {
   type = string
 }
 
+variable "project_tag" {
+  type = string
+}
+
 locals {
   monthly_ceiling_usd   = 20
   budget_alert_percents = [50, 80, 100]
   rate_window_seconds   = 300
   requests_per_ip       = 500
-  # Rules for one path. If the Free plan refuses these, remove the entries: the general rule remains.
-  path_rate_rules = {
-    api          = { priority = 1, path = "/api/", match = "STARTS_WITH", requests_per_ip = 60 }
-    gate-session = { priority = 2, path = "/gate/session", match = "EXACTLY", requests_per_ip = 10 }
-  }
-  # CloudFront tidies a path before choosing the origin, so the path rules must count odd spellings too.
-  path_transformations = ["URL_DECODE", "NORMALIZE_PATH"]
 }
 
 resource "aws_budgets_budget" "monthly" {
@@ -30,6 +27,12 @@ resource "aws_budgets_budget" "monthly" {
   limit_amount = local.monthly_ceiling_usd
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+
+  # Counts nothing until the "project" tag is activated for billing. See docs/DEPLOY.md.
+  cost_filter {
+    name   = "TagKeyValue"
+    values = [format("user:project$%s", var.project_tag)]
+  }
 
   dynamic "notification" {
     for_each = local.budget_alert_percents
@@ -53,6 +56,7 @@ resource "aws_wafv2_web_acl" "site" {
     allow {}
   }
 
+  # The Free plan appears to refuse rules that match a path, so this is the only one (ADR 0004).
   rule {
     name     = "all-requests"
     priority = 0
@@ -70,45 +74,6 @@ resource "aws_wafv2_web_acl" "site" {
       cloudwatch_metrics_enabled = true
       metric_name                = "all-requests"
       sampled_requests_enabled   = false
-    }
-  }
-
-  dynamic "rule" {
-    for_each = local.path_rate_rules
-    content {
-      name     = rule.key
-      priority = rule.value.priority
-      action {
-        block {}
-      }
-      statement {
-        rate_based_statement {
-          aggregate_key_type    = "IP"
-          evaluation_window_sec = local.rate_window_seconds
-          limit                 = rule.value.requests_per_ip
-          scope_down_statement {
-            byte_match_statement {
-              positional_constraint = rule.value.match
-              search_string         = rule.value.path
-              field_to_match {
-                uri_path {}
-              }
-              dynamic "text_transformation" {
-                for_each = local.path_transformations
-                content {
-                  priority = text_transformation.key
-                  type     = text_transformation.value
-                }
-              }
-            }
-          }
-        }
-      }
-      visibility_config {
-        cloudwatch_metrics_enabled = true
-        metric_name                = rule.key
-        sampled_requests_enabled   = false
-      }
     }
   }
 

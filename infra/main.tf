@@ -23,16 +23,21 @@ terraform {
   }
 }
 
+locals {
+  project_tag = "paystub-checker"
+}
+
 provider "aws" {
   region = "us-west-2"
   default_tags {
-    tags = { project = "paystub-checker", managed_by = "terraform" }
+    tags = { project = local.project_tag, managed_by = "terraform" }
   }
 }
 
 module "guards" {
   source      = "./modules/guards"
   alert_email = var.alert_email
+  project_tag = local.project_tag
 }
 
 module "site" {

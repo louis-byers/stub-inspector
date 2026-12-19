@@ -100,15 +100,8 @@ flowchart LR
 ## 3. Edge configuration
 
 - CloudFront **Free flat-rate plan** (no charge, no overage charges), which includes WAF. See [ADR 0004](adr/0004-waf-and-cloudfront-plan.md).
-- WAF per-IP rate rules:
-
-| Rule | Limit per IP | Action |
-| --- | --- | --- |
-| All requests | 500 per 5 minutes | Block |
-| `/api/*` | 60 per 5 minutes | Block |
-| `/gate/session` | 10 per 5 minutes | Block |
-
-- WAF counts all gate attempts, because it can't count only the failed ones. Ten is ample for a real tester. Coworkers on one hospital network may share an IP, so these numbers may need raising before launch.
+- One WAF rule blocks an IP address after 500 requests in 5 minutes. The Free plan appears to refuse rules for specific paths, so `/api/*` and `/gate/session` have no tighter limit of their own.
+- Before launch, decide whether one visitor could use up too much of the API's shared throttle. Coworkers on one hospital network may share an IP, so the number may need raising instead.
 - WAF sampled requests are disabled, because samples include IP addresses and headers.
 - `/api/*` is uncached, except `/api/stats`, which is cached for one hour.
 - The Free plan doesn't include custom response-header policies, so a viewer-response function sets security headers. That function doesn't run on origin errors (status 400 and above), so the HTML also carries the policy in a `<meta>` tag.

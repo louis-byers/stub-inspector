@@ -56,7 +56,10 @@ case "${target}" in
     # Before the apply, so a revoked key is already refused by the API if the apply then fails.
     node scripts/sync-key-hashes.ts
     apply_plan
-    aws s3 sync apps/web/dist "s3://$(terraform -chdir=infra output -raw site_bucket)" --delete
+    # The page goes last and old files stay, so no page ever points at a missing file.
+    site_bucket="$(terraform -chdir=infra output -raw site_bucket)"
+    aws s3 sync apps/web/dist "s3://${site_bucket}" --exclude index.html
+    aws s3 cp apps/web/dist/index.html "s3://${site_bucket}/index.html"
     aws cloudfront create-invalidation --paths '/*' \
       --distribution-id "$(terraform -chdir=infra output -raw distribution_id)"
     ;;

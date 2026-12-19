@@ -14,6 +14,8 @@ Status: Phase 0 draft. Prices are for us-west-2, from the AWS Price List API and
 
 The last two traffic scenarios need the kill switch to fail for a whole month. Its request alarm should fire in about 30 minutes, by which time the excess is a few cents.
 
+The ceiling counts only costs tagged as this project, so other projects in the same AWS account don't trigger its alerts. Costs that AWS doesn't tag aren't counted.
+
 A model budget fully used every day costs about $15 a month, so normal use stays under the $20 ceiling.
 
 These totals exclude domain registration, tax, and one open question about throttled requests (see below).

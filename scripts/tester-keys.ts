@@ -17,8 +17,10 @@ const createKey = (keyId: string): void => {
 };
 
 const revokeKey = (keyId: string): void => {
-  writeKeyHashes(removeKeyHash(readKeyHashes(), keyId));
+  const remainingKeyHashes = removeKeyHash(readKeyHashes(), keyId);
+  // The key file goes first, so an interrupted revoke can be finished by running it again.
   rmSync(plainKeyPath(keyId), { force: true });
+  writeKeyHashes(remainingKeyHashes);
   console.log(`Key "${keyId}" removed. It stops working after the next "make deploy".`);
 };
 
