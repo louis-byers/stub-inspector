@@ -246,6 +246,11 @@ describe('security headers', () => {
       headers: { 'content-type': { value: 'text/html' }, 'x-frame-options': { value: 'ALLOWALL' } },
     },
   };
+  it('keeps the cache rule that the API sends', () => {
+    const apiResponse = { response: { ...originResponse.response, headers: { 'cache-control': { value: 'no-store' } } } };
+    expect(viewerResponseFor(ACCESS_MODE.PRIVATE)(apiResponse).headers['cache-control']).toEqual({ value: 'no-store' });
+  });
+
   const viewerResponseFor = (accessMode: 'private' | 'public') =>
     loadEdgeFunction<ViewerResponseEvent, EdgeResponse>(compileViewerResponse(viewerResponseSource, accessMode));
 

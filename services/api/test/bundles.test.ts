@@ -67,14 +67,18 @@ describe('built authorizer', () => {
     );
   });
 
-  it('refuses a wrong key, a forged origin secret, and everything when SSM is unreachable', async () => {
+  it('refuses a wrong key and a forged origin secret', async () => {
     const validHeaders = { 'x-tester-key': bob.testerKey, 'x-origin-verify': ORIGIN_SECRET };
     const results = await Promise.all([
       runBundle('authorizer', { ...validHeaders, 'x-tester-key': `bob.${'A'.repeat(43)}` }),
       runBundle('authorizer', { ...validHeaders, 'x-origin-verify': 'forged' }),
-      runBundle('authorizer', validHeaders, MISSING_PORT),
     ]);
     results.forEach(({ result }) => expect(result).toEqual({ isAuthorized: false }));
+  });
+
+  it('fails without answering when SSM is unreachable', async () => {
+    const headers = { 'x-tester-key': bob.testerKey, 'x-origin-verify': ORIGIN_SECRET };
+    await expect(runBundle('authorizer', headers, MISSING_PORT)).rejects.toThrow('The authorizer failed.');
   });
 });
 

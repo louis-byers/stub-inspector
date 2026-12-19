@@ -5,7 +5,7 @@ locals {
   key_hashes_parameter    = "/paystub-checker/tester-key-hashes"
   parameter_arn_prefix    = "arn:aws:ssm:us-west-2:${data.aws_caller_identity.current.account_id}:parameter"
 
-  all_functions = {
+  functions = {
     authorizer = {
       memory_mb            = 256
       timeout_seconds      = 3
@@ -19,7 +19,6 @@ locals {
       parameters           = [local.origin_secret_parameter]
     }
   }
-  functions = { for name, settings in local.all_functions : name => settings if local.is_private || name != "authorizer" }
 }
 
 data "aws_caller_identity" "current" {}

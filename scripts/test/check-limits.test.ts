@@ -16,7 +16,7 @@ const lambda = (reservedConcurrency?: number | null) => ({
   change: { after: { reserved_concurrent_executions: reservedConcurrency } },
 });
 
-const check = (plans: readonly (readonly object[])[], status = 'pass') =>
+const check = (plans: readonly (readonly object[] | undefined)[], status = 'pass') =>
   spawnSync(process.execPath, [join(import.meta.dirname, '..', 'check-limits.ts')], {
     input: [
       ...plans.map((resources) => ({ test_plan: { resource_changes: resources } })),
@@ -41,6 +41,16 @@ describe('limit check', () => {
     ['a function with null', [lambda(null)], 'function has no reserved concurrency'],
     ['a function with -1, which means no limit', [lambda(-1)], 'function has no reserved concurrency'],
   ])('fails on %s', (_description, resources, message) => {
+    const result = check([limited, resources]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
+  });
+
+  it.each([
+    ['routes', [lambda(1)], 'A plan has no aws_apigatewayv2_route'],
+    ['functions', [route('GET /a'), stage(throttle('GET /a'))], 'A plan has no aws_lambda_function'],
+    ['resources', undefined, 'A plan has no aws_apigatewayv2_route'],
+  ])('fails when a plan has no %s, so a change in its format is noticed', (_description, resources, message) => {
     const result = check([limited, resources]);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(message);

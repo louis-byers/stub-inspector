@@ -1,5 +1,6 @@
 // Usage: terraform -chdir=infra test -json -verbose | node scripts/check-limits.ts
 // Fails if any planned route has no throttle, or any planned Lambda function has no reserved concurrency.
+// Every plan must contain both, so a change in Terraform's output can't make this pass without checking anything.
 import { readFileSync } from 'node:fs';
 
 interface PlannedResource {
@@ -19,6 +20,9 @@ interface RouteThrottle extends Route {
   readonly throttling_burst_limit: number | null;
 }
 
+const ROUTE_TYPE = 'aws_apigatewayv2_route';
+const FUNCTION_TYPE = 'aws_lambda_function';
+
 const messages = readFileSync(0, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as TestMessage);
 
 const findProblems = (resources: readonly PlannedResource[]): readonly string[] => {
@@ -34,10 +38,11 @@ const findProblems = (resources: readonly PlannedResource[]): readonly string[] 
   const hasReservedConcurrency = ({ change }: PlannedResource): boolean =>
     Number((change.after as { readonly reserved_concurrent_executions?: number }).reserved_concurrent_executions) > 0;
   return [
-    ...ofType('aws_apigatewayv2_route')
+    ...[ROUTE_TYPE, FUNCTION_TYPE].filter((type) => ofType(type).length === 0).map((type) => `A plan has no ${type}.`),
+    ...ofType(ROUTE_TYPE)
       .filter(({ change }) => !hasThrottle((change.after as Route).route_key))
       .map(({ address }) => `${address} has no throttle.`),
-    ...ofType('aws_lambda_function')
+    ...ofType(FUNCTION_TYPE)
       .filter((lambdaFunction) => !hasReservedConcurrency(lambdaFunction))
       .map(({ address }) => `${address} has no reserved concurrency.`),
   ];

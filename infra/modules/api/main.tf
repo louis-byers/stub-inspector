@@ -62,12 +62,12 @@ resource "aws_apigatewayv2_route" "route" {
   route_key          = each.value.route_key
   target             = "integrations/${aws_apigatewayv2_integration.handler[each.key].id}"
   authorization_type = local.is_private ? "CUSTOM" : "NONE"
-  authorizer_id      = one(aws_apigatewayv2_authorizer.tester_key[*].id)
+  authorizer_id      = local.is_private ? aws_apigatewayv2_authorizer.tester_key.id : null
 }
 
 # API Gateway answers 401 itself when either header is missing.
+# Public mode keeps this, unused: API Gateway reportedly won't delete an authorizer while a route still uses it.
 resource "aws_apigatewayv2_authorizer" "tester_key" {
-  count                             = local.is_private ? 1 : 0
   api_id                            = aws_apigatewayv2_api.api.id
   name                              = "tester-key"
   authorizer_type                   = "REQUEST"

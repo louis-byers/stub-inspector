@@ -89,11 +89,11 @@ flowchart LR
 2. It removes the cookie, then sets `x-tester-key` itself, replacing any value the client supplied.
 3. It answers 404 to unusual paths: encoded characters, backslashes, double slashes and dot segments. CloudFront tidies a path to choose the origin but sends the raw one on ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesCacheBehavior.html#path-normalization)), so the two could disagree. This applies in public mode too.
 4. CloudFront adds `x-origin-verify`, a Terraform-generated secret, overwriting any client-supplied copy ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/add-origin-custom-headers.html)).
-5. API Gateway calls the authorizer, which checks both headers against SSM. Results are cached for 300 seconds. If either header is missing, API Gateway returns 401 without running the Lambda.
+5. API Gateway calls the authorizer, which checks both headers against SSM. Results are cached for 300 seconds. If the check itself fails, for example because SSM is unreachable, the authorizer throws and the caller gets 500, so a valid key isn't remembered as refused. If either header is missing, API Gateway returns 401 without running the Lambda.
 
 **Revoking a tester** means removing one hash and running the deploy script, which updates the edge function and SSM. The API can accept a cached key for up to five more minutes, but the edge already refuses it.
 
-**After launch.** Public mode removes the edge check, gate page and authorizer. Each handler still verifies `x-origin-verify` through a shared wrapper. Rotating the secret means a redeploy and a few minutes of refused requests, which is simpler than supporting two secrets at once.
+**After launch.** Public mode removes the edge check and gate page, and disconnects the authorizer from the routes. The authorizer itself stays, unused, because API Gateway reportedly won't delete one that a route still uses. Each handler still verifies `x-origin-verify` through a shared wrapper. Rotating the secret means a redeploy and a few minutes of refused requests, which is simpler than supporting two secrets at once.
 
 **Private-mode hygiene.** `X-Robots-Tag: noindex`, and a `robots.txt` that disallows everything.
 

@@ -19,6 +19,8 @@ const TESTER_KEY_HEADER = 'x-tester-key';
 const ORIGIN_SECRET_HEADER = 'x-origin-verify';
 const HEALTH_PATH = '/api/health';
 const CACHE_CONTROL_HEADER = 'cache-control';
+const PAGE_CACHE_CONTROL = securityHeaders(ACCESS_MODE.PRIVATE)[CACHE_CONTROL_HEADER]?.value;
+const API_CACHE_CONTROL = 'no-store';
 const WRONG_KEY = `nobody.${'A'.repeat(43)}`;
 const GATE_PATH = '/gate/';
 const SITE_SCRIPT_PATTERN = /<script[^>]* src="([^"]+)"/;
@@ -63,6 +65,7 @@ const checkPage = async (
   path: string,
   marker: string,
   headers: Readonly<Record<string, string>> = {},
+  expectedCacheControl = PAGE_CACHE_CONTROL,
 ): Promise<SmokeCheck> => {
   const response = await request(path, headers);
   const isExpectedPage = response.status === 200 && (await response.text()).includes(marker);
@@ -71,7 +74,7 @@ const checkPage = async (
     passed:
       isExpectedPage &&
       hasSecurityHeaders(response) &&
-      response.headers.get(CACHE_CONTROL_HEADER) === securityHeaders(ACCESS_MODE.PRIVATE)[CACHE_CONTROL_HEADER]?.value,
+      response.headers.get(CACHE_CONTROL_HEADER) === expectedCacheControl,
   };
 };
 
@@ -140,7 +143,7 @@ const checks: readonly SmokeCheck[] = [
   },
   await checkPage('/', SITE_MARKER, { cookie: keyCookie }),
   await checkSiteScript({ cookie: keyCookie }),
-  await checkPage(HEALTH_PATH, '{"status":"ok"}', { cookie: keyCookie }),
+  await checkPage(HEALTH_PATH, '{"status":"ok"}', { cookie: keyCookie }, API_CACHE_CONTROL),
   ...(await Promise.all(
     ODD_API_PATHS.flatMap((path) => [
       statusOfRawPath(path, {}).then((status) => checkStatus(`${path} is refused without a key`, status, REFUSED_STATUSES)),
@@ -152,10 +155,11 @@ const checks: readonly SmokeCheck[] = [
   )),
   checkStatus('The direct API hostname refuses a plain request', await directStatus(apiUrl), [401]),
   checkStatus('The direct API hostname refuses a forged secret', await directStatus(apiUrl, forgedHeaders), [403]),
+  // 403 would mean the address is on, and only the authorizer refused the secret.
   checkStatus(
-    'The default API address refuses a forged secret',
+    'The default API address is off',
     await directStatus(terraformOutput('default_api_url'), forgedHeaders),
-    [403, 404],
+    [404],
   ),
   ...(revokedKeyFile ? await checkRevokedKey(revokedKeyFile) : []),
   {

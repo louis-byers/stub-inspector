@@ -9,21 +9,22 @@ import { createParameterReader, PARAMETER, type ReadParameter } from './paramete
 
 const TESTER_KEY_HEADER = 'x-tester-key';
 
-/** Any failure, such as an unreachable parameter store, refuses the request. */
+/**
+ * Any failure, such as an unreachable parameter store, throws, and API Gateway answers 500. Returning false would
+ * also block the request, but API Gateway would remember that refusal and lock out a valid key for five minutes.
+ */
 export const createAuthorizer =
   (readParameter: ReadParameter) =>
   async ({ headers, requestContext }: ApiEvent): Promise<{ readonly isAuthorized: boolean }> => {
     const startedAt = performance.now();
-    const decide = (isAuthorized: boolean, error?: unknown): { readonly isAuthorized: boolean } => {
+    const logStatus = (status: number, error?: unknown): void =>
       logRequest({
         requestId: requestContext.requestId,
         route: ROUTE.AUTHORIZER,
-        status: isAuthorized ? 200 : 403,
+        status,
         latencyMilliseconds: performance.now() - startedAt,
         error,
       });
-      return { isAuthorized };
-    };
 
     try {
       const [originSecret, keyHashFile] = await Promise.all([
@@ -31,11 +32,15 @@ export const createAuthorizer =
         readParameter(PARAMETER.KEY_HASHES),
       ]);
       const testerKey = headers[TESTER_KEY_HEADER] ?? '';
-      return decide(
-        isFromCloudFront(headers, originSecret) && isValidTesterKey(testerKey, parseKeyHashes(keyHashFile), createHash),
-      );
+      const isAuthorized =
+        isFromCloudFront(headers, originSecret) && isValidTesterKey(testerKey, parseKeyHashes(keyHashFile), createHash);
+      logStatus(isAuthorized ? 200 : 403);
+      return { isAuthorized };
     } catch (error) {
-      return decide(false, error ?? null);
+      logStatus(500, error ?? null);
+      // Lambda logs what is thrown, so this leaves out the original error, whose message can contain input.
+      // eslint-disable-next-line preserve-caught-error
+      throw new Error('The authorizer failed.');
     }
   };
 

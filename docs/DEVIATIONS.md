@@ -102,3 +102,17 @@ Open items for later milestones:
 - The first deploy must confirm how CloudFront presents odd paths to the edge function. The smoke script reports it.
 - 1.12: the `/api/*` behaviour allows only GET and HEAD. The first POST route must change it to all seven methods.
 - Lambda's Node.js 22 runtime is deprecated on 30 May 2027. Move the runtime, CI and `engines` to Node.js 24 together before then.
+
+Added after review:
+
+| # | Design | Implementation | Reason |
+| --- | --- | --- | --- |
+| 42 | Public mode removes the authorizer | It stays, disconnected from the routes | Terraform would delete it before updating the routes, and API Gateway reportedly refuses that, which would stop the launch partway |
+| 43 | Any authorizer failure refuses the request | It throws, and the caller gets API Gateway's own 500, which entry 39 didn't list | API Gateway would remember a refusal for five minutes, locking out a valid key after one SSM error |
+| 44 | The edge sets `cache-control` on every response | It keeps the origin's value if there is one | It was weakening the API's `no-store` |
+
+More open items, all for the first deploy:
+
+- Confirm that the disabled default API address answers 404. AWS doesn't document the status. The smoke script expects it.
+- Send a short burst of requests and see whether the alarm's `Count` metric includes throttled ones. If not, the alarm can't fire: the one route allows about 900 requests in 15 minutes, and the threshold is 1,500.
+- Check whether API Gateway also remembers the authorizer's 500 (entry 43). If it does, shorten the 300-second cache.

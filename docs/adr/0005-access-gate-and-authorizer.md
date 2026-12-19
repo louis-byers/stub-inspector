@@ -14,7 +14,7 @@ Status: accepted, 2026-12-19
 - **Cookie set at the edge:** the page can send the key in a header, and the function can reply with `Set-Cookie`. Page scripts never hold a readable cookie.
 - **SHA-256 with salt:** CloudFront Functions supports it, and keys are random, so a slow password hash adds nothing.
 - **Header identity sources:** requests without them are refused without running the Lambda, and the cache works per key.
-- **Check in handlers:** public mode removes the authorizer, so something else must verify the origin header.
+- **Check in handlers:** public mode doesn't use the authorizer, so something else must verify the origin header.
 
 ## Departures from the proposal
 

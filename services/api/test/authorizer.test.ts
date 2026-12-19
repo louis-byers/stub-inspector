@@ -56,16 +56,21 @@ describe('authorizer', () => {
     expect(await authorizeAfterRevoking(eventWith(headersFor(bob.testerKey)))).toEqual({ isAuthorized: true });
   });
 
+  it('refuses every key when the key list is empty', async () => {
+    const authorizeNobody = createAuthorizer(readerOf({ ...storedParameters, [PARAMETER.KEY_HASHES]: '[]' }));
+    expect(await authorizeNobody(eventWith(headersFor(alice.testerKey)))).toEqual({ isAuthorized: false });
+  });
+
   it.each(Object.entries({
     'everything fails': {},
     'the origin secret is missing': { [PARAMETER.KEY_HASHES]: storedParameters[PARAMETER.KEY_HASHES] },
     'the key list is missing': { [PARAMETER.ORIGIN_SECRET]: ORIGIN_SECRET },
     'the key list is malformed': { ...storedParameters, [PARAMETER.KEY_HASHES]: `[{"keyId":"${MARKER}"}]` },
     'the key list is not JSON': { ...storedParameters, [PARAMETER.KEY_HASHES]: MARKER },
-    'the key list is empty': { ...storedParameters, [PARAMETER.KEY_HASHES]: '[]' },
-  }))('refuses a valid key when %s', async (_description, parameters) => {
-    const result = await createAuthorizer(readerOf(parameters))(eventWith(headersFor(alice.testerKey)));
-    expect(result).toEqual({ isAuthorized: false });
+  }))('fails without answering, because API Gateway would remember a refusal, when %s', async (_description, parameters) => {
+    const result = createAuthorizer(readerOf(parameters))(eventWith(headersFor(alice.testerKey)));
+    await expect(result).rejects.toThrow(/^The authorizer failed\.$/);
+    expect(JSON.parse(consoleOutput())).toMatchObject({ status: 500, errorClass: expect.any(String) });
     expect(consoleOutput()).not.toContain(MARKER);
   });
 
