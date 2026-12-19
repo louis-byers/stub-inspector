@@ -1,0 +1,77 @@
+# Deviations log
+
+Append-only. Add an entry at the end of each phase or milestone, and never edit earlier ones. Read this before starting a new milestone.
+
+## Phase 0: design (2026-12-19)
+
+Proposed departures from the proposal. None takes effect until the owner approves Phase 0.
+
+| # | Proposal | Design | Reason | Record |
+| --- | --- | --- | --- | --- |
+| 1 | API receives pay code descriptions | API receives canonical codes only | Closes a leak and prompt-injection path | [ADR 0006](adr/0006-canonical-pay-codes.md) |
+| 2 | AWS Budgets triggers the kill switch | CloudWatch alarm first, Budgets as backstop | Budgets data lags by hours | [ADR 0007](adr/0007-layered-kill-switch.md) |
+| 3 | Listed counters only | Adds a count of runs | One person's five stubs would pass a threshold of five | [ADR 0008](adr/0008-stats-publication.md) |
+| 4 | Post-check compares the letter's numbers with findings | Model writes no numbers at all | Stronger and simpler to verify | [ADR 0010](adr/0010-model-output-carries-no-numbers.md) |
+| 5 | Open the site, then finish launch readiness | Readiness first | Checks finish while still private | [ADR 0009](adr/0009-milestone-split.md) |
+| 6 | Eight Phase 1 milestones | Fifteen | About 500 lines per pull request | [ADR 0009](adr/0009-milestone-split.md) |
+| 7 | Origin secret lives only in Terraform state | Also in an SSM SecureString | Lambdas must read it | [ADR 0005](adr/0005-access-gate-and-authorizer.md) |
+| 8 | Custom domain is optional | Required | Disabling the default API endpoint needs one | [ADR 0005](adr/0005-access-gate-and-authorizer.md) |
+| 9 | ExcelJS suggested | write-excel-file | Maintenance and security | [ADR 0002](adr/0002-xlsx-and-docx-libraries.md) |
+| 10 | Expired browser data is wiped even if the user never returns | Wiped on next visit | Closed pages can't run code | [ADR 0011](adr/0011-browser-expiry.md) |
+| 11 | One-cent tolerance per line | One cent plus an allowance for the printed rate's rounding | Avoids false alarms | RULES.md section 1, Q16 |
+| 12 | Single region | us-east-1 also used for the CloudFront certificate and WAF | AWS requirement | DESIGN.md section 1 |
+
+## Phase 0: owner review (2026-12-19)
+
+| # | Change | Reason |
+| --- | --- | --- |
+| 13 | Employer, contract names and site domain stay out of the repository | Owner decision. The public repository uses "Contract A" and "Contract B" |
+| 14 | Monthly ceiling is $20, and the daily model budget drops from $0.50 to $0.15 | Owner decision; the edge plan uses $15 of it |
+| 15 | Budget emails at 80%, 90% and 100%, not 50%, 80% and 100% | The edge plan alone passes 50% every month |
+| 16 | Shift cards record scheduled and worked hours | Owner's answer to Q7 |
+
+## Phase 0: second owner review (2026-12-19)
+
+| # | Change | Reason |
+| --- | --- | --- |
+| 17 | CloudFront Free plan instead of Pro | Owner asked for a cheaper option. Saves $15 a month ([ADR 0004](adr/0004-waf-and-cloudfront-plan.md)) |
+| 18 | Key hashes and the pause switch live in the edge function, not a KeyValueStore | The Free plan has no KeyValueStore. Departs from the proposal |
+| 19 | Reverses 14 and 15 in part: model budget back to $0.50 a day, emails back to 50%, 80% and 100% | The edge plan no longer uses $15 of the $20 ceiling |
+| 20 | Contract A chosen; Contract B removed from RULES.md | Owner decision |
+| 21 | Lambda concurrency quota must be raised from 10 before milestone 1.1 is deployed | Reserved concurrency is impossible at 10 |
+
+## Phase 0: check against the owner's planning and coding rules (2026-12-19)
+
+| # | Change | Reason |
+| --- | --- | --- |
+| 22 | Milestone 1.1 is split: 1.1 deploys the gated static site, and 1.2 adds the API and authorizer. Departs from the proposal, which puts both in the first milestone | Terraform counts toward the 500-line target, and the combined milestone was about twice that |
+| 23 | Corrections are split from assumption cards, and the kill switch from the analyze API. Phase 1 now has 18 milestones, replacing the 15 in entry 6 | Size target |
+| 24 | Removed support for two origin secrets at once, and unneeded Terraform settings | Not requested; simpler |
+| 25 | Entry 21 now applies to milestone 1.2, not 1.1 | 1.1 has no Lambda |
+
+## Phase 0: approved (2026-12-19)
+
+The owner approved the Phase 0 design, including the departures above. Work proceeds one milestone at a time, each in its own pull request with a review stop.
+
+## Milestone 1.1: static site behind the access gate (2026-12-19)
+
+Entries 8, 12, 13, 17, 18, 22 and 25 shaped this milestone. Nothing has been deployed yet.
+
+| # | Design | Implementation | Reason |
+| --- | --- | --- | --- |
+| 26 | The gate page is the only page served without a key | Its script and stylesheet, and `robots.txt`, are open too | The page needs them, and crawlers can't read a gated `robots.txt` |
+| 27 | One deploy command | The first deploy also needs `make bootstrap` and `make zone` | The certificate can't be validated until the owner adds the zone's NS records |
+| 28 | The deploy script checks account prerequisites and syncs hashes to SSM | Left to 1.2 and later | No Lambda, Bedrock or SSM exists yet |
+| 29 | The proposal suggests `infra/envs/prod` | One environment, directly in `infra/` | There is only one |
+| 30 | The edge removes the key cookie | It removes all cookies | The app uses no others |
+| 31 | About 550 lines of code | About 820, plus 140 of tool and CI configuration | Underestimated, mainly Terraform (377). The owner decides whether to review it as two pull requests |
+
+Open items for later milestones:
+
+- The first deploy must confirm that the Free plan accepts path-specific rate rules (ADR 0004). [DEPLOY.md](DEPLOY.md) gives the fallback.
+- 1.2: the gate and the `/api/*` rate rule match the raw path. Check how CloudFront routes paths such as `/x/../api/health` once an API origin exists.
+- 2.2: `robots.txt` is a static file that always disallows everything, so it must change at launch. The edge function already drops `noindex` in public mode.
+
+| # | Change | Reason |
+| --- | --- | --- |
+| 32 | Milestone 1.1 is reviewed as two pull requests: 1.1a, the gate and site, then 1.1b, infrastructure and deployment. One deploy follows the second | Owner decision on entry 31 |
