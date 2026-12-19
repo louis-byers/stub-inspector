@@ -20,6 +20,8 @@ locals {
     api          = { priority = 1, path = "/api/", match = "STARTS_WITH", requests_per_ip = 60 }
     gate-session = { priority = 2, path = "/gate/session", match = "EXACTLY", requests_per_ip = 10 }
   }
+  # CloudFront tidies a path before choosing the origin, so the path rules must count odd spellings too.
+  path_transformations = ["URL_DECODE", "NORMALIZE_PATH"]
 }
 
 resource "aws_budgets_budget" "monthly" {
@@ -91,9 +93,12 @@ resource "aws_wafv2_web_acl" "site" {
               field_to_match {
                 uri_path {}
               }
-              text_transformation {
-                priority = 0
-                type     = "NONE"
+              dynamic "text_transformation" {
+                for_each = local.path_transformations
+                content {
+                  priority = text_transformation.key
+                  type     = text_transformation.value
+                }
               }
             }
           }

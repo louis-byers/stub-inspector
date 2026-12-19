@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./security-headers": "./src/security-headers.ts"
+    "./key-hashes": "./src/key-hashes.ts",
+    "./security-headers": "./src/security-headers.ts",
+    "./tester-key": "./src/tester-key.ts"
   }
 }

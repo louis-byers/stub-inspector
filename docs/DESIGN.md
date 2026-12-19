@@ -87,8 +87,9 @@ flowchart LR
 
 1. The function checks the cookie. With no valid cookie, pages redirect to `/gate/` and API calls get 401.
 2. It removes the cookie, then sets `x-tester-key` itself, replacing any value the client supplied.
-3. CloudFront adds `x-origin-verify`, a Terraform-generated secret, overwriting any client-supplied copy ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/add-origin-custom-headers.html)).
-4. API Gateway calls the authorizer, which checks both headers against SSM. Results are cached for 300 seconds. If either header is missing, API Gateway returns 401 without running the Lambda.
+3. It answers 404 to unusual paths: encoded characters, backslashes, double slashes and dot segments. CloudFront tidies a path to choose the origin but sends the raw one on ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/DownloadDistValuesCacheBehavior.html#path-normalization)), so the two could disagree. This applies in public mode too.
+4. CloudFront adds `x-origin-verify`, a Terraform-generated secret, overwriting any client-supplied copy ([AWS](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/add-origin-custom-headers.html)).
+5. API Gateway calls the authorizer, which checks both headers against SSM. Results are cached for 300 seconds. If either header is missing, API Gateway returns 401 without running the Lambda.
 
 **Revoking a tester** means removing one hash and running the deploy script, which updates the edge function and SSM. The API can accept a cached key for up to five more minutes, but the edge already refuses it.
 
@@ -296,8 +297,11 @@ Body: `{ "error": { "code": string, "requestId": string } }`. Error messages nev
 | 411 / 413 | `LENGTH_REQUIRED` / `TOO_LARGE` | Ask for fewer stubs |
 | 422 | `CONVERSATION_LIMIT` | Switch to manual cards |
 | 429 | `SLOW_DOWN` | Retry once after a delay, then show a message |
+| 500 | `INTERNAL_ERROR` | Show a message; keep the user's work |
 | 503 | `MODEL_UNAVAILABLE` | Manual cards |
 | 503 | `PAUSED` | "Server checks are paused"; parsing and the workbook still work |
+
+API Gateway's own refusals (401, 403, 404 and 429) have a different body, `{ "message": string }`, which HTTP APIs can't change. The browser therefore goes by the status, not the code.
 
 A model failure in `/api/letter` isn't an error: it returns 200 with the template letter.
 
@@ -483,11 +487,12 @@ The static site stays up. The owner restores service with one deploy-script comm
 
 `make deploy` runs on the owner's machine with short-lived credentials. It:
 
-1. builds and tests,
-2. checks account prerequisites: concurrency quota, Bedrock retention mode, invocation logging off,
-3. runs `terraform plan -out`, waits for confirmation, and applies that exact plan,
-4. syncs key hashes to SSM (the edge function already received them when it was built),
-5. uploads the site and invalidates CloudFront.
+1. checks account prerequisites: concurrency quota, Bedrock retention mode, invocation logging off,
+2. builds and tests,
+3. runs `terraform plan -out` and waits for confirmation,
+4. replaces the list of key hashes in SSM, so a revoked key is refused by the API even if the next step fails,
+5. applies that exact plan, which also updates the edge function and its hashes,
+6. uploads the site and invalidates CloudFront.
 
 State lives in a private, encrypted, versioned S3 bucket with native locking, created by a small bootstrap config. The origin secret is in that state and also in an SSM SecureString, because the Lambdas must be able to read it.
 

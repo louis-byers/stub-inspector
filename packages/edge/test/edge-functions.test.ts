@@ -70,6 +70,13 @@ const INVALID_KEYS = {
   'very long': `alice.${'A'.repeat(8000)}`,
 };
 
+// CloudFront could tidy any of these into a path that belongs to another origin.
+const UNUSUAL_PATHS = [
+  '/x/../api/health', '/gate/../api/health', '/./api/health', '/api/..', '/api/../index.html', '/api/.', '//api/health',
+  '/api//health', '/%61pi/health', '/api%2Fhealth', '/api/%68ealth', '/x/%2e%2e/api/health', '/x/..%2fapi/health',
+  '/%2561pi/health', '/x\\..\\api/health', '/gate/../gate/session',
+];
+
 describe('private mode: paths open without a key', () => {
   it.each([
     ['/gate/', '/gate/index.html'],
@@ -105,6 +112,14 @@ describe('private mode: everything else needs a key', () => {
     'never forwards the odd API path %s',
     (uri) => expectRedirectToGate(privateGate(eventFor(uri))),
   );
+
+  it.each(UNUSUAL_PATHS)('never forwards the unusual path %s, even with a valid key', (uri) => {
+    const result = privateGate(eventFor(uri, {}, keyCookie(alice.testerKey)));
+    expect(result.statusCode).toBe(404);
+    expect(result).not.toHaveProperty('uri');
+    expect(JSON.stringify(result)).not.toContain(alice.testerKey);
+    expect([302, 401]).toContain(privateGate(eventFor(uri)).statusCode);
+  });
 
   it.each(Object.entries(INVALID_KEYS))('refuses a cookie with: %s', (_description, testerKey) => {
     expectRedirectToGate(privateGate(eventFor('/', {}, keyCookie(testerKey))));
@@ -188,6 +203,14 @@ describe('public mode', () => {
     const result = publicGate(eventFor(uri, keyHeader('forged'), keyCookie('forged')));
     expect(result).toMatchObject({ uri, cookies: {} });
     expect(result.headers).toEqual({});
+  });
+
+  it.each(UNUSUAL_PATHS)('does not forward the unusual path %s', (uri) => {
+    expect([302, 404]).toContain(publicGate(eventFor(uri)).statusCode);
+  });
+
+  it.each(['/.well-known/security.txt', '/assets/a..b.js', '/...'])('still forwards %s', (uri) => {
+    expect(publicGate(eventFor(uri)).uri).toBe(uri);
   });
 
   it.each(['/gate/', '/gate/session'])('retires %s', (uri) => {

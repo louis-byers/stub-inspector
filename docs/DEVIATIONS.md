@@ -75,3 +75,23 @@ Open items for later milestones:
 | # | Change | Reason |
 | --- | --- | --- |
 | 32 | Milestone 1.1 is reviewed as two pull requests: 1.1a, the gate and site, then 1.1b, infrastructure and deployment. One deploy follows the second | Owner decision on entry 31 |
+
+## Milestone 1.2: API foundation (2026-12-19)
+
+Entries 7, 8, 18, 21, 22, 24, 25, 28 and 31 shaped this milestone, along with the open item on path matching. Nothing has been deployed yet.
+
+| # | Design | Implementation | Reason |
+| --- | --- | --- | --- |
+| 34 | Key hashes are synced to SSM after the apply | Before it, once the plan is confirmed | If the apply fails, a revoked key is already refused by the API |
+| 35 | Not specified | All key hashes are in one SSM parameter, written by the deploy script and unknown to Terraform | One write adds and revokes together, so nothing can be left behind. Limit: about 24 testers |
+| 36 | The edge forwards any path once the key is valid | It answers 404 to encoded characters, backslashes, double slashes and dot segments, in both modes | CloudFront chooses the origin from a tidied path but sends the raw one |
+| 37 | Not specified | The path rate rules decode and normalise the path before matching | Otherwise an odd spelling of `/api/` could avoid the 60-request limit |
+| 38 | Error codes live in `packages/schema` | They are in `services/api` for now | That package doesn't exist yet, and the browser doesn't use the codes yet |
+| 39 | Every error uses the DESIGN.md section 4 body | API Gateway's own 401, 403, 404 and 429 don't, and `INTERNAL_ERROR` is a new code | HTTP APIs can't change those bodies |
+| 40 | The logger accepts counts | No count field yet | Nothing to count until 1.12 |
+
+Open items for later milestones:
+
+- The first deploy must confirm how CloudFront presents odd paths to the edge function, and that the Free plan accepts the text transformations in entry 37. The smoke script reports the first.
+- 1.12: the `/api/*` behaviour allows only GET and HEAD. The first POST route must change it to all seven methods.
+- Lambda's Node.js 22 runtime is deprecated on 30 May 2027. Move the runtime, CI and `engines` to Node.js 24 together before then.

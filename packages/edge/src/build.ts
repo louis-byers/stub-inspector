@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import ts from 'typescript';
 import type { TesterKeyHash } from './key-hashes.ts';
 import { ACCESS_MODE, securityHeaders, type AccessMode } from './security-headers.ts';
 
 const MAX_FUNCTION_BYTES = 10_240;
+// Edge functions can't import or export, so the shared key check is copied in without its export keyword.
+const TESTER_KEY_SOURCE = readFileSync(join(import.meta.dirname, 'tester-key.ts'), 'utf8').replace(/^export /gm, '');
 
 const compileEdgeFunction = (
   typescriptSource: string,
@@ -32,7 +36,7 @@ export const compileViewerRequest = (
   keyHashes: readonly TesterKeyHash[],
 ): string => {
   const isGateActive = accessMode === ACCESS_MODE.PRIVATE;
-  return compileEdgeFunction(typescriptSource, 'handleViewerRequest', [
+  return compileEdgeFunction(TESTER_KEY_SOURCE + typescriptSource, 'handleViewerRequest', [
     'const nodeCrypto = require("crypto");',
     defineConstant('IS_GATE_ACTIVE', isGateActive),
     defineConstant('SECURITY_HEADERS', securityHeaders(accessMode)),
