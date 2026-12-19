@@ -82,3 +82,37 @@ Entries 34 to 40 belong to milestone 1.2.
 | # | Change | Reason |
 | --- | --- | --- |
 | 41 | The separate WAF limits for `/api/*` and `/gate/session` are removed, leaving one limit per IP. This closes the first open item above, and must be revisited before launch | The Free plan appears to refuse path rules, which would have stopped the first deploy partway |
+
+## Milestone 1.2: API foundation (2026-12-19)
+
+Entries 7, 8, 18, 21, 22, 24, 25, 28, 31, 33 and 41 shaped this milestone, along with the open item on path matching. Nothing has been deployed yet.
+
+| # | Design | Implementation | Reason |
+| --- | --- | --- | --- |
+| 34 | Key hashes are synced to SSM after the apply | Before it, once the plan is confirmed | If the apply fails, a revoked key is already refused by the API |
+| 35 | Not specified | All key hashes are in one SSM parameter, written by the deploy script and unknown to Terraform | One write adds and revokes together, so nothing can be left behind. Limit: about 24 testers |
+| 36 | The edge forwards any path once the key is valid | It answers 404 to encoded characters, backslashes, double slashes and dot segments, in both modes | CloudFront chooses the origin from a tidied path but sends the raw one |
+| 37 | Not specified | Withdrawn before review. It made the path rate rules catch odd spellings of `/api/` | Entry 41 removed those rules |
+| 38 | Error codes live in `packages/schema` | They are in `services/api` for now | That package doesn't exist yet, and the browser doesn't use the codes yet |
+| 39 | Every error uses the DESIGN.md section 4 body | API Gateway's own 401, 403, 404 and 429 don't, and `INTERNAL_ERROR` is a new code | HTTP APIs can't change those bodies |
+| 40 | The logger accepts counts | No count field yet | Nothing to count until 1.12 |
+
+Open items for later milestones:
+
+- The first deploy must confirm how CloudFront presents odd paths to the edge function. The smoke script reports it.
+- 1.12: the `/api/*` behaviour allows only GET and HEAD. The first POST route must change it to all seven methods.
+- Lambda's Node.js 22 runtime is deprecated on 30 May 2027. Move the runtime, CI and `engines` to Node.js 24 together before then.
+
+Added after review:
+
+| # | Design | Implementation | Reason |
+| --- | --- | --- | --- |
+| 42 | Public mode removes the authorizer | It stays, disconnected from the routes | Terraform would delete it before updating the routes, and API Gateway reportedly refuses that, which would stop the launch partway |
+| 43 | Any authorizer failure refuses the request | It throws, and the caller gets API Gateway's own 500, which entry 39 didn't list | API Gateway would remember a refusal for five minutes, locking out a valid key after one SSM error |
+| 44 | The edge sets `cache-control` on every response | It keeps the origin's value if there is one | It was weakening the API's `no-store` |
+
+More open items, all for the first deploy:
+
+- Confirm that the disabled default API address answers 404. AWS doesn't document the status. The smoke script expects it.
+- Send a short burst of requests and see whether the alarm's `Count` metric includes throttled ones. If not, the alarm can't fire: the one route allows about 900 requests in 15 minutes, and the threshold is 1,500.
+- Check whether API Gateway also remembers the authorizer's 500 (entry 43). If it does, shorten the 300-second cache.

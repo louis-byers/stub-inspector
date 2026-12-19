@@ -19,3 +19,13 @@ output "bucket_url" {
   description = "Direct S3 address, which must refuse requests."
   value       = module.site.bucket_url
 }
+
+output "api_url" {
+  description = "Direct API address, which must refuse requests."
+  value       = "https://${module.api.hostname}"
+}
+
+output "default_api_url" {
+  description = "The API's disabled default address, which must refuse requests."
+  value       = module.api.default_endpoint
+}

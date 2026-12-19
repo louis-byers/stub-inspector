@@ -33,6 +33,8 @@ interface ViewerResponseEvent {
 
 /** Built in. */
 declare const nodeCrypto: typeof import('node:crypto');
+/** Built in. */
+declare const isValidTesterKey: typeof import('./tester-key.ts').isValidTesterKey;
 /** Built in: false in public mode. */
 declare const IS_GATE_ACTIVE: boolean;
 /** Built in. */

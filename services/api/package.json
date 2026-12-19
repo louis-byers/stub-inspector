@@ -1,0 +1,10 @@
+{
+  "name": "@paystub-checker/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-ssm": "3.1194.0",
+    "@paystub-checker/edge": "0.0.0"
+  }
+}

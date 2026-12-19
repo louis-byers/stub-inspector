@@ -3,7 +3,6 @@
 const TESTER_KEY_COOKIE = '__Host-pc_key';
 const TESTER_KEY_COOKIE_ATTRIBUTES = 'Secure; HttpOnly; SameSite=Strict; Path=/';
 const TESTER_KEY_HEADER = 'x-tester-key';
-const TESTER_KEY_PATTERN = /^([a-z0-9-]{1,32})\.([A-Za-z0-9_-]{43})$/;
 const KEY_REQUIRED_CODE = 'KEY_REQUIRED';
 
 const HOME_PATH = '/';
@@ -12,6 +11,9 @@ const GATE_DOCUMENT_PATH = '/gate/index.html';
 const GATE_SESSION_PATH = '/gate/session';
 // Compared exactly with the raw path, so an encoded or unusual spelling needs a key.
 const PATHS_OPEN_WITHOUT_KEY = [GATE_PATH, '/gate/gate.js', '/gate/gate.css', '/robots.txt'];
+// Encoded characters, backslashes, double slashes and dot segments. CloudFront tidies these before it picks the
+// origin but then sends the raw path, so the two could disagree. No real path contains any of them.
+const UNUSUAL_PATH_PATTERN = /%|\\|\/\/|\/\.\.?(\/|$)/;
 
 function isApiPath(uri: string): boolean {
   return uri === '/api' || uri.startsWith('/api/');
@@ -22,13 +24,8 @@ function singleValue(entry: EdgeValue | undefined): string {
   return entry && !entry.multiValue ? entry.value : '';
 }
 
-function isValidTesterKey(candidateKey: string): boolean {
-  const keyParts = TESTER_KEY_PATTERN.exec(candidateKey);
-  if (!keyParts) return false;
-  const storedKey = TESTER_KEY_HASHES.find((keyHash) => keyHash.keyId === keyParts[1]);
-  if (!storedKey) return false;
-  const candidateHash = nodeCrypto.createHash('sha256').update(storedKey.salt + keyParts[2]).digest('hex');
-  return candidateHash === storedKey.secretHash;
+function isCurrentTesterKey(candidateKey: string): boolean {
+  return isValidTesterKey(candidateKey, TESTER_KEY_HASHES, nodeCrypto.createHash);
 }
 
 /** Responses made here skip the viewer-response function, so they carry their own security headers. */
@@ -52,15 +49,19 @@ function keyRequired(requestId: string): EdgeResponse {
 
 function startSession(event: ViewerRequestEvent): EdgeResponse {
   const submittedKey = singleValue(event.request.headers[TESTER_KEY_HEADER]);
-  if (!isValidTesterKey(submittedKey)) return keyRequired(event.context.requestId);
+  if (!isCurrentTesterKey(submittedKey)) return keyRequired(event.context.requestId);
   return {
     ...edgeResponse(204, {}),
     cookies: { [TESTER_KEY_COOKIE]: { value: submittedKey, attributes: TESTER_KEY_COOKIE_ATTRIBUTES } },
   };
 }
 
-/** Drops all cookies and any x-tester-key the client sent. Only a key checked here is passed on. */
-function forwardedRequest(request: EdgeRequest, uri: string, verifiedKey: string | null): EdgeRequest {
+/**
+ * Drops all cookies and any x-tester-key the client sent. Only a key checked here is passed on.
+ * Every forwarded request goes through here, so an unusual path never reaches an origin.
+ */
+function forwardedRequest(request: EdgeRequest, uri: string, verifiedKey: string | null): EdgeRequest | EdgeResponse {
+  if (UNUSUAL_PATH_PATTERN.exec(uri)) return edgeResponse(404, {});
   const headers: Record<string, EdgeValue> = {};
   Object.entries(request.headers).forEach((header) => {
     if (header[0] !== TESTER_KEY_HEADER) headers[header[0]] = header[1];
@@ -82,6 +83,6 @@ function handleViewerRequest(event: ViewerRequestEvent): EdgeRequest | EdgeRespo
   }
 
   const cookieKey = singleValue(request.cookies[TESTER_KEY_COOKIE]);
-  if (isValidTesterKey(cookieKey)) return forwardedRequest(request, uri, cookieKey);
+  if (isCurrentTesterKey(cookieKey)) return forwardedRequest(request, uri, cookieKey);
   return isApiPath(uri) ? keyRequired(event.context.requestId) : redirectTo(GATE_PATH);
 }
