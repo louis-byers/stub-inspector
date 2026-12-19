@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseKeyHashes, type TesterKeyHash } from '../packages/edge/src/key-hashes.ts';
 
@@ -12,9 +12,13 @@ export const plainKeyPath = (keyId: string): string => join(KEY_DIRECTORY, `${ke
 export const readKeyHashes = (): readonly TesterKeyHash[] =>
   existsSync(HASH_FILE) ? parseKeyHashes(readFileSync(HASH_FILE, 'utf8')) : [];
 
+/** Writes a new file and swaps it in, so a crash can't cut a file short or keep looser permissions. */
 const writePrivateFile = (path: string, contents: string): void => {
   mkdirSync(KEY_DIRECTORY, { recursive: true, mode: OWNER_ONLY_DIRECTORY });
-  writeFileSync(path, contents, { mode: OWNER_ONLY_FILE });
+  const newFilePath = `${path}.new`;
+  rmSync(newFilePath, { force: true });
+  writeFileSync(newFilePath, contents, { mode: OWNER_ONLY_FILE });
+  renameSync(newFilePath, path);
 };
 
 export const writeKeyHashes = (keyHashes: readonly TesterKeyHash[]): void =>
