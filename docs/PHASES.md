@@ -207,7 +207,7 @@ Line counts are rough guesses made before any code exists. The last column lists
 
 Built only if the owner prefers sample model drafts to the template. Samples use synthetic data.
 
-**Scope:** model client; daily budget table; placeholder validation; fallback.
+**Scope:** model client, calling Bedrock through a tagged application inference profile so that its cost reaches the budget alerts; daily budget table; placeholder validation; fallback.
 
 **Accepted when** any bad draft, timeout, refusal or exhausted budget returns the template, with no error shown.
 
