@@ -1,0 +1,9 @@
+{
+  "name": "@paystub-checker/edge",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./security-headers": "./src/security-headers.ts"
+  }
+}

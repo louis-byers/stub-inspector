@@ -1,1 +1,14 @@
 docs/PROPOSAL.md
+docs/CONTRACT_SOURCES.md
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env*
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+!*.example.tfvars
+# Tester keys and their hashes. The generated edge functions, which embed the hashes, are in dist/.
+.tester-keys/
