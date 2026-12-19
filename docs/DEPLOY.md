@@ -20,8 +20,6 @@ Run everything from your own machine, never from CI or the dev container. You ne
 
    If AWS says the tag doesn't exist, wait and try again: new tags take up to 24 hours to appear. If the account belongs to an AWS organization, run this from its management account.
 
-If AWS rejects the path-specific rate rules on the Free plan, remove the entries in `path_rate_rules` in `infra/modules/guards/main.tf` and deploy again. The general per-IP rule remains.
-
 ## Later
 
 - **Deploy a change:** `make deploy`, then `make smoke KEY=<name>`.

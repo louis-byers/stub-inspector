@@ -30,11 +30,11 @@ Use CloudFront's Free flat-rate plan. Put the tester-key hashes and the API paus
 
 ## Consequences
 
-- At most 5 WAF rules and 5 cache behaviours. The design uses 3 and 4.
+- At most 5 WAF rules and 5 cache behaviours. The design uses 1 and 4.
 - If use stays well above the allowance for months, AWS may slow delivery, but won't charge for it.
 - Custom header policies aren't included, so a function sets security headers.
 - Accounts using the AWS Free Tier can't use these plans. The owner's account isn't on it.
-- Milestone 1.1 must confirm that path-specific rate rules are accepted on the Free plan. If not, one general per-IP rule remains, along with the API throttles.
+- One general per-IP rate rule. Rules that match a path appear to be refused: [another project](https://github.com/Zen-TM/logjam/pull/450) got `WAFFeatureNotIncludedInPricingPlanException` for one on a flat-rate plan. AWS doesn't document this.
 - Needs Terraform AWS provider 6.69.0 or later.
 
 Source: [flat-rate plans](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html).
