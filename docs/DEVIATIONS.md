@@ -75,3 +75,4 @@ Open items for later milestones:
 | # | Change | Reason |
 | --- | --- | --- |
 | 32 | Milestone 1.1 is reviewed as two pull requests: 1.1a, the gate and site, then 1.1b, infrastructure and deployment. One deploy follows the second | Owner decision on entry 31 |
+| 33 | Budget alerts count only costs tagged as this project, not the whole account. The tag must be activated once, about a day after the first deploy. From 1.15 (or 1.16 if 1.15 is skipped), model calls must go through a tagged application inference profile, or their cost won't be counted | Owner decision: the AWS account may hold other projects |

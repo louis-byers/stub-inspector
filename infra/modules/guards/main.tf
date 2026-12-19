@@ -10,6 +10,10 @@ variable "alert_email" {
   type = string
 }
 
+variable "project_tag" {
+  type = string
+}
+
 locals {
   monthly_ceiling_usd   = 20
   budget_alert_percents = [50, 80, 100]
@@ -28,6 +32,12 @@ resource "aws_budgets_budget" "monthly" {
   limit_amount = local.monthly_ceiling_usd
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
+
+  # Counts nothing until the "project" tag is activated for billing. See docs/DEPLOY.md.
+  cost_filter {
+    name   = "TagKeyValue"
+    values = [format("user:project$%s", var.project_tag)]
+  }
 
   dynamic "notification" {
     for_each = local.budget_alert_percents

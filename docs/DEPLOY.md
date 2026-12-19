@@ -12,6 +12,13 @@ Run everything from your own machine, never from CI or the dev container. You ne
 6. `make deploy`. Read the plan and type `yes`. Certificate validation stops here if step 4 isn't finished. If it times out, fix the records and run `make deploy` again.
 7. `make smoke KEY=<name>` checks the live site.
 8. In the CloudFront console, confirm that the distribution is on the Free plan.
+9. **About a day later, turn on the cost tag.** Budget alerts count only costs tagged `project = paystub-checker`, and they see $0 until this is done:
+
+   ```
+   aws ce update-cost-allocation-tags-status --cost-allocation-tags-status TagKey=project,Status=Active
+   ```
+
+   If AWS says the tag doesn't exist, wait and try again: new tags take up to 24 hours to appear. If the account belongs to an AWS organization, run this from its management account.
 
 If AWS rejects the path-specific rate rules on the Free plan, remove the entries in `path_rate_rules` in `infra/modules/guards/main.tf` and deploy again. The general per-IP rule remains.
 
